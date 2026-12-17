@@ -1,167 +1,162 @@
 # dsh-im-weixin
 
+简体中文 | [English](README.en.md)
+
 <p align="center">
-  <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/ecosystem-DeepSeek%20Harness-2563eb" alt="DeepSeek Harness plugin"></a>
-  <a href="https://deepseek-harness.github.io/deepseek-harness/"><img src="https://img.shields.io/badge/docs-deepseek--harness-0ea5e9" alt="dsh documentation"></a>
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/ecosystem-DeepSeek%20Harness-2563eb" alt="DeepSeek Harness 插件"></a>
+  <a href="https://deepseek-harness.github.io/deepseek-harness/"><img src="https://img.shields.io/badge/docs-deepseek--harness-0ea5e9" alt="dsh 文档"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22-339933" alt="Node.js >=22">
   <img src="https://img.shields.io/badge/dsh-0.3.0--rc.2-orange" alt="dsh 0.3.0-rc.2">
 </p>
 
 <p align="center">
-  <img src="docs/assets/banner.png" alt="dsh-im-weixin — WeChat IM platform for DeepSeek Harness" width="100%">
+  <img src="docs/assets/banner.png" alt="dsh-im-weixin — 面向 DeepSeek Harness 的微信 IM 平台插件" width="100%">
 </p>
 
-WeChat (Weixin iLink) IM platform plugin for **DeepSeek Harness (dsh 0.3.x)**.
+面向 **DeepSeek Harness（dsh 0.3.x）** 的微信（Weixin iLink）IM 平台插件。
 
-It turns a WeChat private chat into a dsh IM bot:
+它将微信私聊变成一个 dsh IM 机器人：
 
-- Weixin iLink QR login (same endpoints ZCode uses: `/ilink/bot/get_bot_qrcode?bot_type=3` + `/get_qrcode_status`)
-- long polling `/ilink/bot/getupdates` with persisted cursor and a cross-process polling lock
-- text replies via `/ilink/bot/sendmessage` (context-token aware, CRLF normalized)
-- inbound text plus image / file / audio / video attachment metadata (AES-128-ECB CDN decryption)
-- ZCode-parity commands and UX extensions: `/workspace`, `/model`, `/thoughtlevel`, `/reply`, `/cancel`, final-turn output renderer, approval and user-question bridges
-- private chats only (group/room messages are dropped)
+- 微信 iLink 扫码登录（与 ZCode 相同的接口：`/ilink/bot/get_bot_qrcode?bot_type=3` + `/get_qrcode_status`）
+- 长轮询 `/ilink/bot/getupdates`，持久化游标，并带跨进程轮询锁
+- 通过 `/ilink/bot/sendmessage` 发送文本回复（支持 context token，CRLF 规范化）
+- 入站文本以及图片 / 文件 / 音频 / 视频附件元数据（AES-128-ECB CDN 解密）
+- 对齐 ZCode 的命令与体验扩展：`/workspace`、`/model`、`/thoughtlevel`、`/reply`、`/cancel`，最终轮输出渲染器，审批与用户提问桥接
+- 仅支持私聊（群聊 / 房间消息会被丢弃）
 
-Built on dsh's native experimental IM stack (`@deepseek-ai/dsh-im-bundle`, `dsh-im-connector`, Satori `im-core`).
+基于 dsh 原生实验性 IM 栈（`@deepseek-ai/dsh-im-bundle`、`dsh-im-connector`、Satori `im-core`）构建。
 
-Not affiliated with Tencent. The Weixin iLink bot protocol is used as observed in ZCode and may change.
+与腾讯无关。微信 iLink 机器人协议依据 ZCode 中观察到的行为实现，可能发生变化。
 
-## DeepSeek Harness (dsh) ecosystem
+## DeepSeek Harness（dsh）生态
 
-This project is a **[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (dsh) plugin/bundle**.
-[dsh](https://deepseek-harness.github.io/deepseek-harness/) is DeepSeek AI's open-source agent harness, built on an
-everything-is-a-plugin architecture powered by [Cordis](https://github.com/cordiverse/cordis). Install and run dsh with:
+本项目是一个 **[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（dsh）插件 / bundle**。
+[dsh](https://deepseek-harness.github.io/deepseek-harness/) 是 DeepSeek AI 开源的 agent harness，基于 everything-is-a-plugin 架构，由 [Cordis](https://github.com/cordiverse/cordis) 驱动。安装并运行 dsh：
 
 ```bash
 npx @deepseek-ai/dsh web
 ```
 
-`dsh-im-weixin` plugs into the following dsh extension points:
+`dsh-im-weixin` 接入以下 dsh 扩展点：
 
-- **dsh IM bundle**: `@deepseek-ai/dsh-im-bundle` provides the experimental IM host, `@deepseek-ai/dsh-im-connector`
-  provides platform registration / bot records / dispatch, and Satori (`@deepseek-ai/cordis-plugin-im-core`) provides the
-  adapter API.
-- **dsh IM services & hooks**: `ctx.im` (`im/message` waterfall, output renderer registry, hosted sessions,
-  `approval/request`, `user-questions/request`), `ctx.imConnector` (bot registry and platform `weixin` registration),
-  `ctx.workspaceRegistry`, and `ctx.llm` (default model discovery and `/model` / `/thoughtlevel` commands).
-- **dsh profile bundle patch**: `cordis.patch.yml` disables the upstream `im-connector-ui` row and inserts the Weixin
-  platform, extensions, and patched IM bots UI so Weixin appears as 「微信」 inside the existing 「机器人」 page.
-- **dsh UI**: the browser UI bundle is derived from dsh `@deepseek-ai/dsh-client-ui-im-connector` (0.3.0-rc.2);
-  see `THIRD_PARTY_NOTICES.md`.
+- **dsh IM bundle**：`@deepseek-ai/dsh-im-bundle` 提供实验性 IM host，`@deepseek-ai/dsh-im-connector`
+  提供平台注册 / 机器人记录 / dispatch，Satori（`@deepseek-ai/cordis-plugin-im-core`）提供适配器 API。
+- **dsh IM 服务与钩子**：`ctx.im`（`im/message` 瀑布流、输出渲染器注册表、托管会话、
+  `approval/request`、`user-questions/request`）、`ctx.imConnector`（机器人注册表和 `weixin` 平台注册）、
+  `ctx.workspaceRegistry` 以及 `ctx.llm`（默认模型发现和 `/model`、`/thoughtlevel` 命令）。
+- **dsh profile bundle patch**：`cordis.patch.yml` 禁用上游 `im-connector-ui` 行，并插入微信平台、扩展和修补后的
+  IM 机器人 UI，使微信在现有「机器人」页面中显示为「微信」。
+- **dsh UI**：浏览器 UI bundle 派生自 dsh `@deepseek-ai/dsh-client-ui-im-connector`（0.3.0-rc.2）；
+  详见 `THIRD_PARTY_NOTICES.md`。
 
-> dsh is currently in developer preview and may introduce breaking changes between releases. This plugin is pinned to
-> `dsh 0.3.0-rc.2` (peer range `>=0.3.0-rc.2 <0.4.0`).
-
-<p align="center">
-  <img src="docs/assets/features.png" alt="Scan QR, switch workspace, approve tool calls from WeChat" width="100%">
-</p>
-
-## How it works
+> dsh 目前处于 developer preview，不同版本间可能引入破坏性变更。本插件固定适配
+> `dsh 0.3.0-rc.2`（peer 范围 `>=0.3.0-rc.2 <0.4.0`）。
 
 <p align="center">
-  <img src="docs/assets/workflow.png" alt="WeChat chat controls a dsh coding agent" width="100%">
+  <img src="docs/assets/features.png" alt="通过微信扫码、切换工作区、审批工具调用" width="100%">
 </p>
 
-A WeChat private chat message arrives through iLink long polling, is decoded by `WeixinBot`
-into a Satori session, admitted by dsh's IM host, answered by the configured dsh agent, and
-the final assistant turn is sent back through `/ilink/bot/sendmessage`.
+## 工作原理
 
-## Requirements
+<p align="center">
+  <img src="docs/assets/workflow.png" alt="微信私聊控制 dsh 编码 agent" width="100%">
+</p>
 
-- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) `0.3.0-rc.2` (peer range `>=0.3.0-rc.2 <0.4.0`)
-- Node.js 22 or newer
-- [`@deepseek-ai/dsh-im-bundle`](https://www.npmjs.com/package/@deepseek-ai/dsh-im-bundle) `0.3.0-rc.2` installed in the same dsh profile
-- See the [dsh documentation](https://deepseek-harness.github.io/deepseek-harness/) for installing and running DeepSeek Harness
+微信私聊消息通过 iLink 长轮询到达，由 `WeixinBot` 解码为 Satori 会话，经 dsh IM host 准入，
+由配置的 dsh agent 回答，最终助手回复通过 `/ilink/bot/sendmessage` 发回微信。
 
-## Layout
+## 环境要求
+
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）`0.3.0-rc.2`（peer 范围 `>=0.3.0-rc.2 <0.4.0`）
+- Node.js 22 或更高版本
+- 同一 dsh profile 中已安装 [`@deepseek-ai/dsh-im-bundle`](https://www.npmjs.com/package/@deepseek-ai/dsh-im-bundle) `0.3.0-rc.2`
+- 安装和运行 DeepSeek Harness 请参考 [dsh 文档](https://deepseek-harness.github.io/deepseek-harness/)
+
+## 目录结构
 
 ```
-lib/ilink.js              iLink protocol client (registration, messages, send, attachment decrypt)
-lib/state.js              cursor + cross-process polling lock under $DSH_HOME/im-weixin
-lib/adapter.js            Satori Adapter (private chats, plain-text mode, long-poll runtime)
-lib/platform.js           im-connector platform registration (`weixin`), QR provision, readiness check
-lib/extensions.js         renderer + IM commands + approval / user-questions bridges + workspace / dispatch defaults
-lib/im-connector-host.js  upstream IM bots host controller (remote.imConnector), copied unchanged
-lib/client.js             patched upstream IM bots browser UI (built by scripts/build-client.mjs)
-cordis.patch.yml          disables upstream im-connector-ui; inserts platform, extensions and patched UI
-scripts/build-client.mjs  applies the pinned Weixin UI patches to vendor/im-connector-*.upstream.js
-vendor/                   pinned dsh 0.3.0-rc.2 upstream IM UI bundles
-test/                     node:test unit / integration tests
+lib/ilink.js              iLink 协议客户端（注册、消息、发送、附件解密）
+lib/state.js              游标 + 跨进程轮询锁，位于 $DSH_HOME/im-weixin
+lib/adapter.js            Satori 适配器（私聊、纯文本模式、长轮询运行时）
+lib/platform.js           im-connector 平台注册（`weixin`）、扫码 provision、就绪检查
+lib/extensions.js         渲染器 + IM 命令 + 审批 / 提问桥接 + 工作区 / dispatch 默认值
+lib/im-connector-host.js  上游 IM 机器人 host controller（remote.imConnector），原样复制
+lib/client.js             修补后的上游 IM 机器人浏览器 UI（由 scripts/build-client.mjs 生成）
+cordis.patch.yml          禁用上游 im-connector-ui；插入平台、扩展和修补后的 UI
+scripts/build-client.mjs  对 vendor/im-connector-*.upstream.js 应用固定的微信 UI 补丁
+vendor/                   固定的 dsh 0.3.0-rc.2 上游 IM UI bundle
+test/                     node:test 单元 / 集成测试
 ```
 
-## Installation
+## 安装
 
-### From a local checkout
+### 从本地检出安装
 
 ```bash
 git clone https://github.com/weisha1991/dsh-im-weixin.git
 cd dsh-im-weixin
 
-# Install with the published dsh CLI (pin dsh to 0.3.0-rc.2)
+# 使用已发布的 dsh CLI 安装（固定 dsh 为 0.3.0-rc.2）
 npx @deepseek-ai/dsh@0.3.0-rc.2 plugin --profile web add @deepseek-ai/dsh-im-bundle@0.3.0-rc.2
 npx @deepseek-ai/dsh@0.3.0-rc.2 plugin --profile web add link:$(pwd)
 npx @deepseek-ai/dsh@0.3.0-rc.2 --profile web --port 0 --no-open
 ```
 
-If you run dsh from a source checkout, replace `npx @deepseek-ai/dsh@0.3.0-rc.2` with
-`node /path/to/deepseek-harness/apps/cli/lib/bin.js`.
+如果你从源码检出运行 dsh，将 `npx @deepseek-ai/dsh@0.3.0-rc.2` 替换为
+`node /path/to/deepseek-harness/apps/cli/lib/bin.js`。
 
-The profile manifest gets `dsh-im-weixin` in `dsh.profile.bundles` automatically because the package declares `dsh.bundle.patch`.
+由于包声明了 `dsh.bundle.patch`，profile manifest 会自动把 `dsh-im-weixin` 加入 `dsh.profile.bundles`。
 
-### Desktop dsh profile
+### 桌面端 dsh profile
 
-Desktop dsh manages its profile from the Electron app. To install this plugin there, add
-`@deepseek-ai/dsh-im-bundle` and `dsh-im-weixin` (a `link:` path is fine) to the profile's
-dependencies and `dsh.profile.bundles` in `$DSH_HOME/profiles/desktop/package.json`, then run
-`pnpm install` in that profile directory and restart dsh.
+桌面端 dsh 由 Electron 应用管理其 profile。要安装本插件，请在
+`$DSH_HOME/profiles/desktop/package.json` 的依赖和 `dsh.profile.bundles` 中加入
+`@deepseek-ai/dsh-im-bundle` 和 `dsh-im-weixin`（支持 `link:` 路径），然后在该 profile 目录执行
+`pnpm install` 并重启 dsh。
 
-## UI integration
+## UI 集成
 
-The plugin keeps dsh's single **机器人** sidebar entry (no separate WeChat entry):
+插件保留 dsh 唯一的 **机器人** 侧边栏入口（不新增单独的微信入口）：
 
-- `cordis.patch.yml` disables the upstream `im-connector-ui` row.
-- The package root provides the same host controller (`imConnectorController`) and a patched browser bundle.
-- Patches applied to the pinned 0.3.0-rc.2 bundle:
-  - platform `weixin` is displayed as **微信** with a green 微 mark;
-  - selecting 微信 in 添加机器人 → 下一步 jumps straight to QR scan (`扫码创建机器人`);
-  - Weixin provisioning uses fixed label `微信机器人`, `admitOwner: false`, and no generic Agent / dispatch form;
-  - the host extension fills the default workspace and dispatch automatically (see Defaults).
-- Other platforms (QQ, 飞书 / Lark) keep the upstream UI behavior.
+- `cordis.patch.yml` 禁用上游 `im-connector-ui` 行。
+- 包根提供相同的 host controller（`imConnectorController`）和修补后的浏览器 bundle。
+- 对固定的 0.3.0-rc.2 bundle 应用的补丁：
+  - 平台 `weixin` 显示为 **微信**，带绿色「微」标记；
+  - 在 添加机器人 → 下一步 选择微信后直接进入扫码（`扫码创建机器人`）；
+  - 微信 provisioning 使用固定标签 `微信机器人`、`admitOwner: false`，不显示通用 Agent / dispatch 表单；
+  - host 扩展自动填充默认工作区和 dispatch（见「默认值与配置」）。
+- 其他平台（QQ、飞书 / Lark）保持上游 UI 行为。
 
-Rebuild the client after refreshing upstream bundles in `vendor/`:
+在 `vendor/` 中更新上游 bundle 后重建客户端：
 
 ```bash
 npm run build:client
 ```
 
-## Defaults and configuration
+## 默认值与配置
 
-The extension plugin auto-configures new Weixin bots but never hard-codes a machine-specific
-workspace or model:
+扩展插件会自动配置新的微信机器人，但不会写死某台机器的工作区或模型：
 
-- **Default workspace**: if no existing workspace matches, it creates/registers
-  `$DSH_HOME/workspaces/weixin-default` as **微信默认**. An existing workspace titled **微信默认**
-  is reused.
-- **Default dispatch** for a Weixin bot with no dispatcher:
-  - provider / model: taken from `defaultProvider` / `defaultModel` when configured; otherwise
-    the first provider and model reported by `ctx.llm` are used;
-  - working directory: `defaultCwd`, otherwise the Weixin default workspace;
-  - agent preset: `defaultAgentPreset` (default `standard`), `output: 'weixin'`, `delivery: 'steer'`.
-  - If no provider/model can be resolved, the bot is left without a dispatcher and a warning is logged;
-    edit the bot in the UI or set the plugin options below.
-- **Project access scope** (`workspaceScope` in bot options, shown as 「项目访问范围」 in the edit dialog):
-  `all` (default) allows `/workspace` to switch among registered workspaces; `single` locks it to the
-  configured working directory.
-- **Reply granularity** (`replyMode` in bot options, shown as 「机器人回复颗粒度」):
-  - `assistant_changes` — 标准回复 / standard: final assistant text
-  - `assistant_toolcalls_changes` — 完整回复 / full: assistant text plus tool calls (tool details truncated)
-  - `summary_changes` — 摘要回复 / summary: last assistant text segment only
-  - also controllable with `/reply <standard|full|summary>`.
-- **Group chats**: unsupported by design.
+- **默认工作区**：如果不存在匹配的工作区，会创建 / 注册
+  `$DSH_HOME/workspaces/weixin-default` 为 **微信默认**；已存在名为 **微信默认** 的工作区会被复用。
+- **默认 dispatch**（针对尚无 dispatcher 的微信机器人）：
+  - provider / model：如果配置了 `defaultProvider` / `defaultModel` 则使用它们；否则使用
+    `ctx.llm` 返回的第一个 provider 和 model；
+  - 工作目录：`defaultCwd`，否则使用微信默认工作区；
+  - agent preset：`defaultAgentPreset`（默认 `standard`），`output: 'weixin'`，`delivery: 'steer'`。
+  - 如果无法解析出 provider / model，机器人会保持无 dispatcher 状态并记录警告；
+    请在 UI 中编辑机器人或设置下方插件选项。
+- **项目访问范围**（bot options 中的 `workspaceScope`，编辑弹窗显示为「项目访问范围」）：
+  `all`（默认）允许 `/workspace` 在已注册工作区间切换；`single` 锁定为配置的工作目录。
+- **回复颗粒度**（bot options 中的 `replyMode`，显示为「机器人回复颗粒度」）：
+  - `assistant_changes` — 标准回复 / standard：最终助手文本
+  - `assistant_toolcalls_changes` — 完整回复 / full：助手文本加工具调用（工具详情会截断）
+  - `summary_changes` — 摘要回复 / summary：仅最后一段助手文本
+  - 也可以通过 `/reply <standard|full|summary>` 控制。
+- **群聊**：设计上不支持。
 
-Optional plugin settings can be supplied in the profile's `cordis.patch.yml` for the
-`im-weixin-extensions` row:
+可选插件配置可以在 profile 的 `cordis.patch.yml` 中为 `im-weixin-extensions` 行提供：
 
 ```yaml
 - id: im-weixin-extensions
@@ -174,48 +169,48 @@ Optional plugin settings can be supplied in the profile's `cordis.patch.yml` for
     defaultAgentPreset: standard
 ```
 
-All fields are optional; empty values enable the discovery behavior described above.
+所有字段都是可选的；空值会启用上述自动发现行为。
 
-## Capabilities and differences from ZCode
+## 能力与 ZCode 差异
 
-| ZCode feature | dsh-im-weixin | Notes |
+| ZCode 功能 | dsh-im-weixin | 说明 |
 |---|---|---|
-| QR login / bot token | Yes (`platform.provision`) | `qrcode_img_content` shown as QR |
-| Long poll + cursor | Yes | cursor stored in `$DSH_HOME/im-weixin/<hash>.json`; lock prevents two processes polling; dsh IM intake deduplicates redelivered events by bot + event id |
-| Text send + context_token | Yes | `client_id` derived from dsh idempotency key |
-| Typing indicator | Yes | `/getconfig` ticket + `/sendtyping` |
-| Inbound image / file decrypt | Yes | AES-128-ECB, served through `satori:` internal route |
-| Outbound media | No | ZCode provider has no media upload either |
-| `/new`, `/clear`, `/stop`, `/status`, `/help`, `/compact` | Built-in `dsh-im-session-commands` | |
-| `/workspace`, `/project`, `/项目` | Yes | updates bot `access.dispatch.cwd`; blocked when `workspaceScope` is `single` |
-| `/model`, `/模型` | Yes | numbered selection or `/model provider/model`; switches live agent model |
-| `/thoughtlevel`, `/think`, `/思考` | Yes | uses `agent.model.select()` with provider-listed efforts |
-| `/cancel`, `/取消` | Yes | cancels pending selection |
-| Streaming / final reply | Output renderer `weixin` | publishes final assistant text per turn; skips if the agent already called `im_send` / `im_reply` / `im_send_file` |
-| Permission approval | `approval/request` bridge | `/approve`, `/deny` in the bound chat |
-| ask_user_question | `user-questions/request` bridge | numbered answer or `/answer ...` |
-| Group chats | Not supported | dropped at decode; not admitted to sessions |
+| 扫码登录 / 机器人 token | 支持（`platform.provision`） | `qrcode_img_content` 以二维码显示 |
+| 长轮询 + 游标 | 支持 | 游标存储于 `$DSH_HOME/im-weixin/<hash>.json`；锁防止两个进程同时轮询；dsh IM intake 按 bot + event id 对重投事件去重 |
+| 文本发送 + context_token | 支持 | `client_id` 由 dsh 幂等键派生 |
+| 输入中状态 | 支持 | `/getconfig` ticket + `/sendtyping` |
+| 入站图片 / 文件解密 | 支持 | AES-128-ECB，通过 `satori:` 内部路由提供 |
+| 出站媒体 | 不支持 | ZCode provider 也没有媒体上传 |
+| `/new`, `/clear`, `/stop`, `/status`, `/help`, `/compact` | 内置 `dsh-im-session-commands` | |
+| `/workspace`, `/project`, `/项目` | 支持 | 更新 bot `access.dispatch.cwd`；`workspaceScope` 为 `single` 时禁用 |
+| `/model`, `/模型` | 支持 | 编号选择或 `/model provider/model`；实时切换 agent 模型 |
+| `/thoughtlevel`, `/think`, `/思考` | 支持 | 使用 `agent.model.select()` 及 provider 列出的强度 |
+| `/cancel`, `/取消` | 支持 | 取消待定选择 |
+| 流式 / 最终回复 | 输出渲染器 `weixin` | 每轮发布最终助手文本；若 agent 已调用 `im_send` / `im_reply` / `im_send_file` 则跳过 |
+| 权限审批 | `approval/request` 桥接 | 在绑定聊天中回复 `/approve`、`/deny` |
+| ask_user_question | `user-questions/request` 桥接 | 回复编号或 `/answer ...` |
+| 群聊 | 不支持 | 解码阶段丢弃，不进入会话 |
 
-## Tests
+## 测试
 
 ```bash
 npm install
 npm test
 ```
 
-Tests cover QR status normalization, registration request/response shape, inbound parsing,
-attachment AES decryption, getupdates cursor, sendmessage body, typing, cursor/lock persistence,
-text mode + split, adapter decode/send, platform provision/check, renderer, `/workspace` / `/model`,
-approval and user-question bridges, cross-chat dispatcher isolation, and default dispatch discovery.
+测试覆盖二维码状态归一化、注册请求 / 响应结构、入站解析、附件 AES 解密、getupdates 游标、
+sendmessage 请求体、输入中状态、游标 / 锁持久化、文本模式与分片、适配器解码 / 发送、平台
+provision / check、渲染器、`/workspace` / `/model`、审批与用户提问桥接、跨聊天 dispatcher
+隔离以及默认 dispatch 发现。
 
-## Notes
+## 说明
 
-- Protocol logic is adapted from ZCode's Apache-2.0 Weixin provider (`zai-org/ZCode`, commit `82a618d43999f50b22115cfba5d602ec2c6b9e8b`).
-- The patched IM bots UI and host controller are derived from DeepSeek Harness (MIT); see `THIRD_PARTY_NOTICES.md`.
-- `ctx.http` is used for all requests so dsh's proxy policy applies; the `im-http` row timeout is 120s, matching the 90s Weixin long poll.
-- `im-connector-host.js` / `client.js` are pinned to dsh 0.3.0-rc.2 and verified by CI to match `scripts/build-client.mjs`.
-- The extension plugin tries to register the default workspace through `ctx.workspaceRegistry.create()` when that service exists; it reuses an existing workspace with the configured title.
+- 协议逻辑改编自 ZCode 的 Apache-2.0 微信 provider（`zai-org/ZCode`，commit `82a618d43999f50b22115cfba5d602ec2c6b9e8b`）。
+- 修补后的 IM 机器人 UI 和 host controller 派生自 DeepSeek Harness（MIT）；见 `THIRD_PARTY_NOTICES.md`。
+- 所有请求都通过 `ctx.http`，以便应用 dsh 的代理策略；`im-http` 行超时为 120s，匹配 90s 的微信长轮询。
+- `im-connector-host.js` / `client.js` 固定于 dsh 0.3.0-rc.2，并由 CI 验证与 `scripts/build-client.mjs` 构建结果一致。
+- 当存在 `ctx.workspaceRegistry` 服务时，扩展插件会尝试通过 `ctx.workspaceRegistry.create()` 注册默认工作区；如果已有同标题工作区则复用。
 
-## License
+## 许可证
 
-MIT © 2026 weisha1991. See `LICENSE` and `THIRD_PARTY_NOTICES.md` for third-party attributions.
+MIT © 2026 weisha1991。第三方归属信息见 `LICENSE` 和 `THIRD_PARTY_NOTICES.md`。

@@ -39,6 +39,7 @@
     "vendor",
     "cordis.patch.yml",
     "README.md",
+    "README.en.md",
     "LICENSE",
     "LICENSES",
     "THIRD_PARTY_NOTICES.md"
