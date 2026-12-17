@@ -1,0 +1,21 @@
+# dsh-im-weixin: Weixin iLink platform for the experimental IM bundle.
+#
+# Requires @deepseek-ai/dsh-im-bundle to be installed in the same profile.
+# The platform row joins the im-bundle's isolated `http: im` realm.
+#
+# We replace the upstream IM bots page row (`im-connector-ui`) with our patched
+# copy: same host controller (`imConnectorController`) and browser UI, but the
+# Weixin platform is displayed as 「微信」 and its add flow is simplified to the
+# QR scan with automatic defaults.
+- id: im-connector-ui
+  disabled: true
+- insert:
+    - id: im-connector-weixin
+      name: 'dsh-im-weixin/platform'
+      isolate:
+        http: im
+    - id: im-weixin-extensions
+      name: 'dsh-im-weixin/extensions'
+    # Host half of the patched IM bots page; package root declares dsh.client.
+    - id: im-weixin-ui
+      name: 'dsh-im-weixin'

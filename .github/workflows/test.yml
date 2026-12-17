@@ -1,0 +1,23 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build:client
+      - name: Verify the pinned IM client bundle is reproducible
+        run: git diff --exit-code -- lib/im-connector-host.js lib/client.js
