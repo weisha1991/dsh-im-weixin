@@ -21,6 +21,7 @@
 - 微信 iLink 扫码登录（与 ZCode 相同的接口：`/ilink/bot/get_bot_qrcode?bot_type=3` + `/get_qrcode_status`）
 - 长轮询 `/ilink/bot/getupdates`，持久化游标，并带跨进程轮询锁
 - 通过 `/ilink/bot/sendmessage` 发送文本回复（支持 context token，CRLF 规范化）
+- 出站图片：`getuploadurl` → AES-128-ECB 加密上传 CDN → `sendmessage` 的 `image_item`
 - 入站文本以及图片 / 文件 / 音频 / 视频附件元数据（AES-128-ECB CDN 解密）
 - 对齐 ZCode 的命令与体验扩展：`/workspace`、`/model`、`/thoughtlevel`、`/reply`、`/cancel`，最终轮输出渲染器，审批与用户提问桥接
 - 仅支持私聊（群聊 / 房间消息会被丢弃）
@@ -180,7 +181,7 @@ npm run build:client
 | 文本发送 + context_token | 支持 | `client_id` 由 dsh 幂等键派生 |
 | 输入中状态 | 支持 | `/getconfig` ticket + `/sendtyping` |
 | 入站图片 / 文件解密 | 支持 | AES-128-ECB，通过 `satori:` 内部路由提供 |
-| 出站媒体 | 不支持 | ZCode provider 也没有媒体上传 |
+| 出站媒体 | 仅图片 | 图片走 `getuploadurl` + AES-128-ECB CDN 上传；视频 / 音频 / 文件不支持 |
 | `/new`, `/clear`, `/stop`, `/status`, `/help`, `/compact` | 内置 `dsh-im-session-commands` | |
 | `/workspace`, `/project`, `/项目` | 支持 | 更新 bot `access.dispatch.cwd`；`workspaceScope` 为 `single` 时禁用 |
 | `/model`, `/模型` | 支持 | 编号选择或 `/model provider/model`；实时切换 agent 模型 |

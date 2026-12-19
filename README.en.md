@@ -21,6 +21,7 @@ It turns a WeChat private chat into a dsh IM bot:
 - Weixin iLink QR login (same endpoints ZCode uses: `/ilink/bot/get_bot_qrcode?bot_type=3` + `/get_qrcode_status`)
 - long polling `/ilink/bot/getupdates` with persisted cursor and a cross-process polling lock
 - text replies via `/ilink/bot/sendmessage` (context-token aware, CRLF normalized)
+- outbound images: `getuploadurl` → AES-128-ECB encrypted CDN upload → `sendmessage` `image_item`
 - inbound text plus image / file / audio / video attachment metadata (AES-128-ECB CDN decryption)
 - ZCode-parity commands and UX extensions: `/workspace`, `/model`, `/thoughtlevel`, `/reply`, `/cancel`, final-turn output renderer, approval and user-question bridges
 - private chats only (group/room messages are dropped)
@@ -187,7 +188,7 @@ All fields are optional; empty values enable the discovery behavior described ab
 | Text send + context_token | Yes | `client_id` derived from dsh idempotency key |
 | Typing indicator | Yes | `/getconfig` ticket + `/sendtyping` |
 | Inbound image / file decrypt | Yes | AES-128-ECB, served through `satori:` internal route |
-| Outbound media | No | ZCode provider has no media upload either |
+| Outbound media | Images only | Images upload through `getuploadurl` + AES-128-ECB CDN upload; video / audio / file are not supported |
 | `/new`, `/clear`, `/stop`, `/status`, `/help`, `/compact` | Built-in `dsh-im-session-commands` | |
 | `/workspace`, `/project`, `/项目` | Yes | updates bot `access.dispatch.cwd`; blocked when `workspaceScope` is `single` |
 | `/model`, `/模型` | Yes | numbered selection or `/model provider/model`; switches live agent model |

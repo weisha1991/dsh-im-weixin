@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createCipheriv, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -183,6 +183,57 @@ test('sendMessage builds the iLink body and uses deterministic client_id', async
   assert.equal(body.msg.context_token, 'ctx')
   assert.equal(body.msg.item_list[0].text_item.text, 'a\r\nb')
   assert.equal(headers.Authorization, 'Bearer tok')
+})
+
+test('uploadImage requests an upload URL, encrypts the bytes and reads x-encrypted-param', async () => {
+  const calls = []
+  const plaintext = Buffer.from('fake-image-bytes')
+  const http = async (url, config) => {
+    calls.push({ url: String(url), config })
+    if (String(url).includes('/getuploadurl')) {
+      assert.equal(config.data.media_type, 1)
+      assert.equal(config.data.to_user_id, 'u-1')
+      return jsonResponse({ ret: 0, upload_param: 'UP-1' })
+    }
+    if (String(url).includes('/c2c/upload')) {
+      assert.equal(config.method, 'POST')
+      assert.equal(config.headers['content-type'], 'application/octet-stream')
+      return new Response(null, { status: 200, headers: { 'x-encrypted-param': 'DL-1' } })
+    }
+    throw new Error(`unexpected url ${url}`)
+  }
+  const client = new WeixinIlinkClient({ http, token: 'tok', appId: 'bot-self' })
+  const uploaded = await client.uploadImage({ bytes: plaintext, toUserId: 'u-1' })
+  assert.equal(uploaded.downloadParam, 'DL-1')
+  assert.equal(uploaded.fileSize, plaintext.length)
+  assert.equal(uploaded.fileSizeCiphertext, Math.ceil((plaintext.length + 1) / 16) * 16)
+  const req = calls[0].config.data
+  assert.equal(req.aeskey, uploaded.aeskeyHex)
+  assert.equal(req.rawfilemd5, createHash('md5').update(plaintext).digest('hex'))
+  assert.match(calls[1].url, /encrypted_query_param=UP-1&filekey=/)
+  const decipher = createDecipheriv('aes-128-ecb', Buffer.from(uploaded.aeskeyHex, 'hex'), null)
+  const round = Buffer.concat([decipher.update(Buffer.from(calls[1].config.data)), decipher.final()])
+  assert.deepEqual(round, plaintext)
+})
+
+test('sendImage builds an IMAGE item with the CDN reference and base64 key', async () => {
+  let body
+  const http = async (_url, config) => {
+    body = config.data
+    return jsonResponse({ ret: 0, msg_id: 'img-1' })
+  }
+  const client = new WeixinIlinkClient({ http, token: 'tok', appId: 'bot-self' })
+  const upload = { downloadParam: 'DL-1', aeskeyHex: 'ab'.repeat(16), fileSizeCiphertext: 48 }
+  const result = await client.sendImage({ toUserId: 'u-1', upload, contextToken: 'ctx', clientId: 'cid-1' })
+  assert.equal(result.messageId, 'img-1')
+  const item = body.msg.item_list[0]
+  assert.equal(item.type, 2)
+  assert.equal(item.image_item.media.encrypt_query_param, 'DL-1')
+  assert.equal(item.image_item.media.aes_key, Buffer.from(upload.aeskeyHex, 'ascii').toString('base64'))
+  assert.equal(item.image_item.media.encrypt_type, 1)
+  assert.equal(item.image_item.aeskey, upload.aeskeyHex)
+  assert.equal(item.image_item.mid_size, 48)
+  assert.equal(body.msg.context_token, 'ctx')
 })
 
 test('sendTyping reads typing_ticket then sends typing status', async () => {

@@ -169,3 +169,75 @@ test('weixinPlatform readiness treats ilink_user_id-required as valid token and 
   assert.equal(readiness.kind, 'incomplete')
   assert.equal(readiness.issues[0].code, 'credentials')
 })
+
+test('weixin text mode renders img natively as a separate image draft', async () => {
+  const { ctx, bot } = await mountFakeAdapter({ modes: { text: createWeixinTextMode() } })
+  try {
+    const target = { chat: { id: 'user:u1', type: 'direct' } }
+    const rendered = await bot.render(target, h('message', h('p', 'look: ', h('img', { src: 'file:///tmp/x.png', alt: 'shot' }))))
+    assert.equal(rendered.payloads.length, 2)
+    assert.match(rendered.payloads[0].text, /look:/)
+    assert.equal(rendered.payloads[1].kind, 'image')
+    assert.equal(rendered.payloads[1].alt, 'shot')
+    assert.match(rendered.payloads[1].media.downloadParam, /^(fake|dryrun):/)
+    assert.equal(rendered.report.degraded.length, 0)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('WeixinBot uploads image bytes and sends an image payload', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-im-weixin-adapter-'))
+  const ctx = new Context()
+  await ctx.plugin(Satori)
+  ctx.provide('http', async () => jsonResponse({}))
+  const bot = new WeixinBot(ctx, {
+    appId: 'app-1',
+    token: 'tok',
+    baseUrl: 'https://ilink.test',
+    pollTimeoutMs: 1000,
+    showTyping: false,
+    stateDir: dir,
+  })
+  try {
+    const uploadCalls = []
+    bot.client.uploadImage = async (args) => {
+      uploadCalls.push(args)
+      return { downloadParam: 'DL-9', aeskeyHex: 'cd'.repeat(16), fileSize: 3, fileSizeCiphertext: 16 }
+    }
+    const resolved = await bot.upload(
+      { kind: 'image', src: 'https://example.test/x.png', meta: { name: 'shot' } },
+      'user:u-9',
+      {
+        target: { chat: { id: 'user:u-9', type: 'direct' } },
+        signal: new AbortController().signal,
+        fetch: async () => ({ data: new Uint8Array([1, 2, 3]), mime: 'image/png' }),
+      },
+    )
+    assert.equal(resolved.key, 'DL-9')
+    assert.equal(resolved.extra.aeskeyHex, 'cd'.repeat(16))
+    assert.equal(uploadCalls.length, 1)
+    assert.equal(uploadCalls[0].toUserId, 'u-9')
+    assert.deepEqual([...uploadCalls[0].bytes], [1, 2, 3])
+
+    const calls = []
+    bot.client.sendImage = async (args) => {
+      calls.push(args)
+      return { messageId: 'img-out-1', payload: { ret: 0 } }
+    }
+    const part = await bot.sendPayload(
+      { kind: 'image', media: { downloadParam: resolved.key, ...resolved.extra }, alt: 'shot' },
+      { chat: { id: 'user:u-9', type: 'direct' }, referrer: { contextToken: 'ctx-9' } },
+      { index: 0, options: { idempotencyKey: 'op-9' } },
+    )
+    assert.equal(part.id, 'img-out-1')
+    assert.equal(part.kind, 'image')
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].toUserId, 'u-9')
+    assert.equal(calls[0].upload.downloadParam, 'DL-9')
+    assert.equal(calls[0].contextToken, 'ctx-9')
+    assert.match(calls[0].clientId, /^zcode-weixin-/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
